@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Cat Clicker — Catnip Edition</title>
+<meta name="description" content="Cat Clicker — click the cat, collect catnip, buy upgrades!" />
+<style>
+  :root{
+    --bg:#0f1724;
+    --card:#0b1220;
+    --accent:#f6c85f;
+    --muted:#9aa7b2;
+    --glass: rgba(255,255,255,0.04);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:linear-gradient(180deg,#071026 0%, #0f1724 100%);
+    color:#e6eef6;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{
+    width:100%;
+    max-width:1100px;
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:20px;
+  }
+  @media (max-width:980px){
+    .app{grid-template-columns: 1fr; padding-bottom:40px}
+  }
+  .panel{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:18px;
+    box-shadow: 0 6px 20px rgba(2,6,23,0.6);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  .game{display:flex;flex-direction:column;gap:14px}
+  .header{display:flex;justify-content:space-between;align-items:center}
+  .title{display:flex;gap:12px;align-items:center;font-weight:700}
+  .catnip-count{text-align:right}
+  .count{font-size:28px;font-weight:800}
+  .sub{color:var(--muted);font-size:12px}
+  .click-area{display:flex;gap:16px;align-items:center;justify-content:center;padding:22px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.02);}
+  .cat-btn{width:240px;height:240px;border-radius:50%;background: radial-gradient(circle at 30% 30%, #ffd86b, #ffb84d 40%, #ff8f4b 100%);display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;transition:transform .08s ease, box-shadow .08s ease;box-shadow: 0 10px 30px rgba(0,0,0,0.45), inset 0 -6px 18px rgba(0,0,0,0.12);font-size:96px}
+  .cat-btn:active{ transform: scale(.97); box-shadow: 0 6px 18px rgba(0,0,0,0.45) }
+  .cat-stats{flex:1;min-width:140px;display:flex;flex-direction:column;gap:8px}
+  .stat{background:var(--glass);padding:12px;border-radius:8px;border:1px solid rgba(255,255,255,0.02)}
+  .shop{display:flex;flex-direction:column;gap:12px;max-height:75vh;overflow:auto}
+  .item{display:flex;gap:12px;align-items:center;padding:10px;border-radius:8px;background: linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.02);}
+  .item .left{width:64px;height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;background: rgba(255,255,255,0.02);}
+  .item .meta{flex:1}
+  .price{font-weight:700}
+  .buy{background:linear-gradient(180deg,var(--accent), #e6a83f);border:none;padding:8px 12px;border-radius:8px;cursor:pointer;color:#071024;font-weight:700}
+  .buy[disabled]{opacity:.45; cursor:not-allowed}
+  .controls{display:flex;gap:8px;align-items:center;justify-content:flex-end}
+  .small{font-size:12px;color:var(--muted)}
+  .footer{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-top:6px}
+  .btn{background:transparent;color:var(--muted);border:1px solid rgba(255,255,255,0.03);padding:8px 10px;border-radius:8px;cursor:pointer}
+  .upgrade{background:linear-gradient(180deg,#9bdcfa 0%, #6fb9e8 100%);color:#062033;border:none;padding:8px 10px;font-weight:700;border-radius:8px;cursor:pointer}
+  .log{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;font-size:13px;color:var(--muted);max-height:160px;overflow:auto}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel game" aria-live="polite">
+      <div class="header">
+        <div class="title">
+          <div style="font-size:28px">🐱 Cat Clicker</div>
+          <div class="sub small">collect catnip, buy upgrades, make it purr</div>
+        </div>
+        <div class="catnip-count">
+          <div class="count" id="catnipDisplay">0</div>
+          <div class="sub small" id="cpsDisplay">0 catnip / sec</div>
+        </div>
+      </div>
+
+      <div class="click-area" role="application">
+        <button id="catBtn" class="cat-btn" aria-label="Click the cat">🐈</button>
+        <div class="cat-stats">
+          <div class="stat">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <div style="font-weight:800;font-size:16px" id="clickPowerDisplay">+1</div>
+                <div class="sub small">catnip per click</div>
+              </div>
+              <div style="text-align:right">
+                <div class="small muted">Total clicks: <span id="totalClicks">0</span></div>
+                <div class="small muted">Owned items: <span id="ownedSummary">0</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stat">
+            <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-weight:700">Critical Pounce</div>
+                <div class="small muted">Chance to get extra catnip on click</div>
+              </div>
+              <div id="critDisplay" class="small muted">10% ×2</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <button id="upgradeClick" class="upgrade">Upgrade Click (×2)</button>
+        <button id="increaseCrit" class="btn">Increase Crit % (+5%)</button>
+        <button id="exportSave" class="btn">Export Save</button>
+        <button id="importSave" class="btn">Import Save</button>
+        <button id="resetBtn" class="btn">Reset</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="sub small">Activity Log</div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Shop</h3>
+      <div class="shop" id="shopList" role="list"></div>
+
+      <div style="margin-top:12px; display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="small muted">Save status</div>
+          <div id="saveStatus" class="small muted">—</div>
+        </div>
+
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <div class="small muted">Auto-save every 5s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Cat Clicker — Catnip Edition
+   Currency: catnip
+*/
+
+// ---------- Utilities ----------
+const fmt = n => {
+  if (n >= 1e9) return (n/1e9).toFixed(2) + "B";
+  if (n >= 1e6) return (n/1e6).toFixed(2) + "M";
+  if (n >= 1e3) return (n/1e3).toFixed(2) + "k";
+  if (Number.isInteger(n)) return n.toString();
+  return n.toFixed(2);
+};
+
+// ---------- Game State ----------
+const GAME_KEY = "catclicker_catnip_save_v1";
+let state = {
+  catnip: 0,
+  totalClicks: 0,
+  clickPower: 1,
+  critChance: 0.10,
+  critMultiplier: 2,
+  items: {},
+  lastTick: Date.now()
+};
+
+// Shop items
+const SHOP = [
+  {id: "toy", name: "Toy Mouse", icon: "🧶", baseCost: 50, baseCps: 1, description: "A playful mouse that keeps cats entertained."},
+  {id: "bed", name: "Cozy Bed", icon: "🛏️", baseCost: 250, baseCps: 5, description: "Comfortable bed — cats nap and produce catnip."},
+  {id: "catCafe", name: "Cat Café", icon: "☕", baseCost: 1200, baseCps: 25, description: "A busy cafe full of adoptable kitties."},
+  {id: "robot", name: "Robot Paw", icon: "🤖", baseCost: 8000, baseCps: 200, description: "Automated paw that gently taps."},
+  {id: "station", name: "Cat Station", icon: "🏰", baseCost: 40000, baseCps: 1200, description: "A cat amusement park."}
+];
+
+const PRICE_MULT = 1.15;
+
+// DOM
+const catnipDisplay = document.getElementById("catnipDisplay");
+const cpsDisplay = document.getElementById("cpsDisplay");
+const catBtn = document.getElementById("catBtn");
+const clickPowerDisplay = document.getElementById("clickPowerDisplay");
+const totalClicksEl = document.getElementById("totalClicks");
+const ownedSummary = document.getElementById("ownedSummary");
+const shopList = document.getElementById("shopList");
+const logEl = document.getElementById("log");
+const saveStatus = document.getElementById("saveStatus");
+const critDisplay = document.getElementById("critDisplay");
+
+// ---------- Game Functions ----------
+function getItemCount(id){ return state.items[id] || 0; }
+function setItemCount(id, n){ state.items[id] = n; }
+function itemCost(id){
+  const item = SHOP.find(i => i.id === id);
+  const n = getItemCount(id);
+  return Math.ceil(item.baseCost * Math.pow(PRICE_MULT, n));
+}
+function totalCPS(){
+  let sum = 0;
+  for (const it of SHOP){
+    const count = getItemCount(it.id);
+    sum += count * it.baseCps;
+  }
+  return sum;
+}
+function addCatnip(amount){
+  state.catnip += amount;
+  state.catnip = Math.max(0, state.catnip);
+  updateDisplays();
+}
+function log(msg){
+  const el = document.createElement("div");
+  el.textContent = msg;
+  logEl.prepend(el);
+  while(logEl.children.length > 200) logEl.removeChild(logEl.lastChild);
+}
+
+// Click handler
+catBtn.addEventListener("click", () => {
+  let gain = state.clickPower;
+  if (Math.random() < state.critChance){
+    gain *= state.critMultiplier;
+    log(`Critical pounce! +${gain} catnip`);
+  }
+  gain = Math.round(gain);
+  addCatnip(gain);
+  state.totalClicks++;
+  totalClicksEl.textContent = state.totalClicks;
+  catBtn.style.transform = "scale(.96)";
+  setTimeout(()=>catBtn.style.transform = "", 80);
+});
+
+// Keyboard accessibility
+document.addEventListener("keydown", e=>{
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    catBtn.click();
+  }
+});
+
+// Buy item
+function buyItem(id){
+  const cost = itemCost(id);
+  if (state.catnip >= cost){
+    state.catnip -= cost;
+    setItemCount(id, getItemCount(id) + 1);
+    log(`Bought ${SHOP.find(s=>s.id===id).name} for ${cost} catnip`);
+    updateShop();
+    updateDisplays();
+  } else {
+    log(`Not enough catnip for ${SHOP.find(s=>s.id===id).name}`);
+  }
+}
+
+// Upgrades
+document.getElementById("upgradeClick").addEventListener("click", ()=>{
+  const cost = 500 + Math.round( (state.clickPower - 1) * 200 );
+  if (state.catnip >= cost){
+    state.catnip -= cost;
+    state.clickPower *= 2;
+    log(`Click power doubled to ×${state.clickPower}`);
+    updateDisplays();
+  } else log("Not enough catnip for click upgrade");
+});
+document.getElementById("increaseCrit").addEventListener("click", ()=>{
+  const cost = 400 + Math.round(state.critChance*1000);
+  if (state.catnip >= cost){
+    state.catnip -= cost;
+    state.critChance = Math.min(0.7, state.critChance + 0.05);
+    log(`Crit chance increased to ${(state.critChance*100).toFixed(0)}%`);
+    updateDisplays();
+  } else log("Not enough catnip for crit upgrade");
+});
+
+// Export / Import
+document.getElementById("exportSave").addEventListener("click", ()=>{
+  const data = JSON.stringify(state);
+  navigator.clipboard?.writeText(data).then(()=> {
+    alert("Save data copied to clipboard.");
+  }, ()=>{
+    prompt("Copy this save data:", data);
+  });
+});
+document.getElementById("importSave").addEventListener("click", ()=>{
+  const data = prompt("Paste save data here (JSON):");
+  if (!data) return;
+  try {
+    const parsed = JSON.parse(data);
+    state = Object.assign(state, parsed);
+    log("Imported save.");
+    saveGame();
+    updateShop();
+    updateDisplays();
+  } catch (e){
+    alert("Invalid save data.");
+  }
+});
+
+// Reset
+document.getElementById("resetBtn").addEventListener("click", ()=>{
+  if (!confirm("Reset game? This will erase your progress.")) return;
+  state = {
+    catnip: 0,
+    totalClicks: 0,
+    clickPower: 1,
+    critChance: 0.10,
+    critMultiplier: 2,
+    items: {},
+    lastTick: Date.now()
+  };
+  saveGame(true);
+  updateShop();
+  updateDisplays();
+  log("Game reset.");
+});
+
+// Shop UI
+function updateShop(){
+  shopList.innerHTML = "";
+  let totalOwned = 0;
+  for (const it of SHOP){
+    const count = getItemCount(it.id);
+    totalOwned += count;
+    const cost = itemCost(it.id);
+    const itemEl = document.createElement("div");
+    itemEl.className = "item";
+    itemEl.innerHTML = `
+      <div class="left">${it.icon}</div>
+      <div class="meta">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:800">${it.name}</div>
+          <div class="price">${fmt(cost)}</div>
+        </div>
+        <div class="small muted">${it.description}</div>
+        <div class="small muted">Owned: <span id="owned-${it.id}">${count}</span></div>
+      </div>
+      <div class="controls">
+        <button class="buy" data-id="${it.id}">Buy</button>
+      </div>
+    `;
+    shopList.appendChild(itemEl);
+  }
+  shopList.querySelectorAll(".buy").forEach(b=>{
+    const id = b.dataset.id;
+    b.onclick = ()=> buyItem(id);
+    b.disabled = state.catnip < itemCost(id);
+  });
+  ownedSummary.textContent = totalOwned;
+}
+
+// Displays + Save
+function updateDisplays(){
+  catnipDisplay.textContent = fmt(Math.floor(state.catnip));
+  cpsDisplay.textContent = `${fmt(totalCPS())} catnip / sec`;
+  clickPowerDisplay.textContent = `+${state.clickPower}`;
+  critDisplay.textContent = `${Math.round(state.critChance*100)}% ×${state.critMultiplier}`;
+  totalClicksEl.textContent = state.totalClicks;
+  saveStatus.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+}
+
+// Tick for passive catnip
+function tick(){
+  const now = Date.now();
+  const dt = Math.max(0, (now - state.lastTick) / 1000); // seconds
+  const cps = totalCPS();
+  const gain = cps * dt;
+  if (gain > 0) addCatnip(gain);
+  state.lastTick = now;
+}
+
+// Save / Load
+function saveGame(force=false){
+  try {
+    localStorage.setItem(GAME_KEY, JSON.stringify(state));
+    saveStatus.textContent = `Saved ${new Date().toLocaleTimeString()}`;
+  } catch(e){
+    console.error("Save failed", e);
+  }
+}
+function loadGame(){
+  try {
+    const s = localStorage.getItem(GAME_KEY);
+    if (s){
+      const parsed = JSON.parse(s);
+      state = Object.assign(state, parsed);
+      state.lastTick = state.lastTick || Date.now();
+      log("Loaded save.");
+    }
+  } catch(e){ console.error("Load failed", e); }
+}
+
+// Auto-save every 5s
+setInterval(saveGame, 5000);
+
+// Main loop (100ms)
+setInterval(tick, 100);
+
+// Init
+loadGame();
+updateShop();
+updateDisplays();
+</script>
+</body>
+</html>
